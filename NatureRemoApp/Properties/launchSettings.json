@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "NatureRemoApp (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "NatureRemoApp (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

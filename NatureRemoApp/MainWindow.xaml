@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="NatureRemoApp.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:NatureRemoApp.ViewModels">
+
+    <!--
+        RequestedTheme is set on this outer Grid, not on the NavigationView itself:
+        the pane is drawn from the NavigationView's template, and a theme set on the same
+        element does not reliably reach it. Default follows the system theme (also live).
+    -->
+    <Grid
+        x:Name="RootGrid"
+        Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+        RequestedTheme="{x:Bind ViewModel.Theme, Mode=OneWay}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="32" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Custom title bar. The caption buttons (minimize / maximize / close) are drawn by Windows
+             at the right edge; their colors are set in MainWindow.xaml.cs. -->
+        <Grid x:Name="AppTitleBar" Grid.Row="0">
+            <StackPanel
+        Orientation="Horizontal"
+        Spacing="8"
+        Margin="12,0,0,0"
+        VerticalAlignment="Center">
+                <Image
+            Source="ms-appx:///Assets/Square44x44Logo.altform-lightunplated_targetsize-16.png"
+            Width="16"
+            Height="16" />
+                <TextBlock
+            Text="Nature Remo"
+            Style="{StaticResource CaptionTextBlockStyle}"
+            VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <NavigationView
+        x:Name="NavView"
+        Grid.Row="1"
+        PaneTitle="Nature Remo"
+        PaneDisplayMode="Left"
+        OpenPaneLength="260"
+        IsPaneToggleButtonVisible="True"
+        IsBackButtonVisible="Collapsed"
+        IsSettingsVisible="True"
+        MenuItemsSource="{x:Bind ViewModel.Appliances}"
+        SelectionChanged="NavView_SelectionChanged"
+        Loaded="NavView_Loaded">
+
+            <!-- One menu item per appliance, created when the appliances are loaded. -->
+            <NavigationView.MenuItemTemplate>
+                <DataTemplate x:DataType="vm:ApplianceViewModel">
+                    <NavigationViewItem Content="{x:Bind Nickname}">
+                        <NavigationViewItem.Icon>
+                            <FontIcon Glyph="{x:Bind IconGlyph}" />
+                        </NavigationViewItem.Icon>
+                    </NavigationViewItem>
+                </DataTemplate>
+            </NavigationView.MenuItemTemplate>
+
+            <Grid Padding="24,8,24,16" RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Token input: only shown while not connected. -->
+                <StackPanel
+                Grid.Row="0"
+                Orientation="Horizontal"
+                Spacing="8"
+                Visibility="{x:Bind ViewModel.ShowConnectBar, Mode=OneWay}">
+                    <PasswordBox
+                    Width="380"
+                    PlaceholderText="Nature Remo access token"
+                    Password="{x:Bind ViewModel.Token, Mode=TwoWay}"
+                    KeyDown="Token_KeyDown" />
+                    <CheckBox
+                    Content="Remember"
+                    IsChecked="{x:Bind ViewModel.RememberToken, Mode=TwoWay}" />
+                    <Button
+                    Content="Connect"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Click="Connect_Click" />
+                </StackPanel>
+
+                <ProgressBar
+                Grid.Row="1"
+                IsIndeterminate="True"
+                Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+
+                <!-- Main area: settings, the selected appliance, or a hint. -->
+                <Grid Grid.Row="2">
+
+                    <!-- Settings -->
+                    <ScrollViewer Visibility="{x:Bind ViewModel.ShowSettings, Mode=OneWay}">
+                        <StackPanel Spacing="24" MaxWidth="560" HorizontalAlignment="Left">
+                            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
+
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Theme" Style="{StaticResource SubtitleTextBlockStyle}" />
+                                <RadioButtons SelectedIndex="{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}">
+                                    <x:String>Use system setting</x:String>
+                                    <x:String>Light</x:String>
+                                    <x:String>Dark</x:String>
+                                </RadioButtons>
+                            </StackPanel>
+
+                            <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}">
+                                <TextBlock Text="Connection" Style="{StaticResource SubtitleTextBlockStyle}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Reload appliances" Click="Reload_Click" />
+                                    <Button Content="Forget token" Command="{x:Bind ViewModel.ForgetCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Selected appliance -->
+                    <ScrollViewer Visibility="{x:Bind ViewModel.ShowDetail, Mode=OneWay}">
+                        <ContentControl
+                        Content="{x:Bind ViewModel.SelectedAppliance, Mode=OneWay}"
+                        HorizontalAlignment="Left"
+                        HorizontalContentAlignment="Stretch">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="vm:ApplianceViewModel">
+                                    <StackPanel Spacing="16" MaxWidth="720">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock
+                                            Text="{x:Bind Nickname}"
+                                            Style="{StaticResource TitleTextBlockStyle}" />
+                                            <TextBlock Text="{x:Bind TypeText}" Opacity="0.6" />
+                                        </StackPanel>
+
+                                        <!-- Air conditioner -->
+                                        <StackPanel Spacing="8" Visibility="{x:Bind IsAc}">
+                                            <TextBlock Text="{x:Bind StateText, Mode=OneWay}" Opacity="0.7" />
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <ComboBox
+                                                Header="Mode"
+                                                MinWidth="110"
+                                                ItemsSource="{x:Bind Modes}"
+                                                SelectedItem="{x:Bind SelectedMode, Mode=TwoWay}" />
+                                                <ComboBox
+                                                Header="Temperature"
+                                                MinWidth="110"
+                                                ItemsSource="{x:Bind Temps, Mode=OneWay}"
+                                                SelectedItem="{x:Bind SelectedTemp, Mode=TwoWay}" />
+                                                <ComboBox
+                                                Header="Air volume"
+                                                MinWidth="110"
+                                                ItemsSource="{x:Bind Vols, Mode=OneWay}"
+                                                SelectedItem="{x:Bind SelectedVol, Mode=TwoWay}" />
+                                                <ComboBox
+                                                Header="Air direction"
+                                                MinWidth="110"
+                                                ItemsSource="{x:Bind Dirs, Mode=OneWay}"
+                                                SelectedItem="{x:Bind SelectedDir, Mode=TwoWay}" />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <Button
+                                                Content="Apply (power on)"
+                                                Style="{StaticResource AccentButtonStyle}"
+                                                Command="{x:Bind ApplyAcCommand}" />
+                                                <Button
+                                                Content="Power off"
+                                                Command="{x:Bind PowerOffCommand}" />
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <!-- TV / light / learned signals -->
+                                        <ItemsRepeater
+                                        ItemsSource="{x:Bind Buttons}"
+                                        Visibility="{x:Bind HasButtons}">
+                                            <ItemsRepeater.Layout>
+                                                <UniformGridLayout
+                                                MinItemWidth="96"
+                                                MinColumnSpacing="6"
+                                                MinRowSpacing="6" />
+                                            </ItemsRepeater.Layout>
+                                            <ItemsRepeater.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:ButtonItem">
+                                                    <Button
+                                                    Content="{x:Bind Label}"
+                                                    Command="{x:Bind Command}"
+                                                    HorizontalAlignment="Stretch" />
+                                                </DataTemplate>
+                                            </ItemsRepeater.ItemTemplate>
+                                        </ItemsRepeater>
+
+                                        <TextBlock
+                                        Text="No controls available for this appliance."
+                                        Opacity="0.6"
+                                        Visibility="{x:Bind HasNoControls}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </ScrollViewer>
+
+                    <!-- Connected, but nothing selected -->
+                    <TextBlock
+                    Text="Select a device from the sidebar."
+                    Opacity="0.6"
+                    Visibility="{x:Bind ViewModel.ShowPlaceholder, Mode=OneWay}" />
+                </Grid>
+
+                <!-- Status bar -->
+                <TextBlock
+                Grid.Row="3"
+                Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                TextWrapping="Wrap"
+                Opacity="0.8" />
+            </Grid>
+        </NavigationView>
+    </Grid>
+</Window>
